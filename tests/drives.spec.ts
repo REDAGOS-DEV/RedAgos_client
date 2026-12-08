@@ -13,6 +13,7 @@ import {
   driveTab,
   movesBookings,
   registrationClosed,
+  savedDriveFor,
   type Drive,
 } from '~/utils/drives'
 
@@ -146,6 +147,42 @@ describe('the drive form', () => {
 
   it('fills the form from a drive, times as HH:MM', () => {
     expect(driveFormFrom(drive())).toMatchObject({ start_time: '08:00', end_time: '12:00' })
+  })
+})
+
+describe('a save whose reply said it failed', () => {
+  // Reported 2026-12-08: two past drives on screen (All 2, Upcoming 0), the
+  // save's reply never came, the retry was refused as a duplicate.
+  const listedBefore = new Set([1, 2])
+  const form = { event_date: '2026-12-20', location: 'SM Lanang Premier, Davao City' }
+  const reloaded = [
+    drive({ id: 1, event_date: '2026-10-18', status: 'Completed' }),
+    drive({ id: 2, event_date: '2026-11-22', status: 'Completed' }),
+    drive({ id: 3, event_date: '2026-12-20', location: '  sm lanang premier,  Davao City ', status: 'Upcoming' }),
+  ]
+
+  it('finds the drive the server saved in the list read afterwards', () => {
+    expect(savedDriveFor(reloaded, listedBefore, form)?.id).toBe(3)
+  })
+
+  it('then lists it under All and Upcoming, and on its day in December', () => {
+    expect(drivesFor(reloaded, 'all')).toHaveLength(3)
+    expect(drivesFor(reloaded, 'upcoming').map((d) => d.id)).toEqual([3])
+    expect(reloaded.filter((d) => d.event_date.slice(0, 10) === '2026-12-20').map((d) => d.id)).toEqual([3])
+  })
+
+  it('takes a drive already on screen for a true duplicate, and passes over others', () => {
+    expect(savedDriveFor(reloaded, new Set([1, 2, 3]), form)).toBeNull()
+    expect(savedDriveFor([drive({ id: 4, event_date: '2026-12-20', location: form.location, status: 'Cancelled' })], listedBefore, form)).toBeNull()
+    expect(savedDriveFor([drive({ id: 5, event_date: '2026-12-21', location: form.location })], listedBefore, form)).toBeNull()
+    expect(savedDriveFor([drive({ id: 6, event_date: '2026-12-20', location: 'Abreeza Mall' })], listedBefore, form)).toBeNull()
+  })
+
+  it('reads the list again after any failed save, not only one with no reply', () => {
+    const page = source('app/pages/blood-center/drives.vue')
+    const failed = page.slice(page.indexOf('async function handleCreateDrive'), page.indexOf('// Cancel dialog'))
+    expect(failed).toMatch(/catch \(err\) \{[^}]*?await loadDrives\(\)\s*\n\s*if \(!editingDrive\.value && savedDriveFor\(drives\.value, listedBefore, driveForm\)\)/)
+    expect(failed).not.toContain('err?.status')
   })
 })
 

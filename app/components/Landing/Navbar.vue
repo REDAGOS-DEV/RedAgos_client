@@ -3,7 +3,7 @@
 
   <header class="navbar" :class="{ scrolled: isScrolled }">
     <div class="nav-inner">
-      <a href="home" class="nav-logo" @click.prevent="scrollToSection('home')">
+      <a href="/" class="nav-logo" @click.prevent="scrollToSection('home')">
         <img :src="logo" alt="" class="logo-image" width="36" height="36" />
         <span class="logo-text">
           <span class="logo-name">Red<span class="logo-accent">Agos</span></span>
@@ -15,7 +15,7 @@
         <ul class="nav-links">
           <li v-for="item in navItems" :key="item.id">
             <a
-              :href="`${item.id}`"
+              :href="sectionHref(item.id)"
               :class="{ active: activeSection === item.id }"
               :aria-current="activeSection === item.id ? 'location' : undefined"
               @click.prevent="scrollToSection(item.id)"
@@ -62,7 +62,7 @@
           <ul class="mobile-links">
             <li v-for="item in navItems" :key="item.id">
               <a
-                :href="`${item.id}`"
+                :href="sectionHref(item.id)"
                 :class="{ active: activeSection === item.id }"
                 :aria-current="activeSection === item.id ? 'location' : undefined"
                 @click.prevent="handleMobileNavClick(item.id)"
@@ -111,20 +111,28 @@ let sectionObserver
 let scrollObserver
 let mediaList
 
+// Home is the page itself; every other section is a hash on it.
+const sectionHref = (id) => (id === 'home' ? '/' : `#${id}`)
+
 const scrollToSection = (id) => {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
   activeSection.value = id
-  // A hash, not `/${id}`: there is no /features route, so the old path 404'd
-  // on reload or when the link was shared.
-  window.history.replaceState(null, '', id === 'home' ? '/' : `${id}`)
+  // A hash (#features), not a path: there is no /features route, so a bare
+  // `features` resolved to /features and 404'd on reload or when shared.
+  // Keeps the router's history.state so its back/scroll bookkeeping survives.
+  window.history.replaceState(window.history.state, '', sectionHref(id))
 }
 
 const closeMenu = () => {
   isMenuOpen.value = false
 }
 
-const handleMobileNavClick = (id) => {
+const handleMobileNavClick = async (id) => {
   closeMenu()
+  // The isMenuOpen watcher lifts the scroll lock on <html> in Vue's next
+  // flush. Scrolling before then started the smooth scroll on a locked page,
+  // and clearing `overflow` mid-scroll cut it short and jumped back.
+  await nextTick()
   scrollToSection(id)
 }
 

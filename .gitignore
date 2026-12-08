@@ -24,3 +24,7 @@ logs
 !.env.example
 
 .claude
+
+# Impeccable skill: installed locally, not shared (its .exe is 20 MB)
+.agents/skills/impeccable/
+.github/skills/impeccable/

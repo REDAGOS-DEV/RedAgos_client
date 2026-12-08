@@ -148,6 +148,24 @@ export function driveFormFrom(drive: Drive): DriveForm {
 }
 
 /**
+ * The drive a create saved although its reply said it had not: one not listed
+ * before the save, not cancelled, on the form's day at its venue (the
+ * server's duplicate rule, capitals and extra spaces ignored). Null when the
+ * list holds none.
+ */
+export function savedDriveFor<T extends Pick<Drive, 'id' | 'status' | 'event_date' | 'location'>>(
+  drives: T[],
+  listedBefore: ReadonlySet<Drive['id']>,
+  form: Pick<DriveForm, 'event_date' | 'location'>,
+): T | null {
+  const venue = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+  return drives.find((d) => !listedBefore.has(d.id)
+    && d.status !== 'Cancelled'
+    && String(d.event_date).slice(0, 10) === form.event_date
+    && venue(d.location) === venue(form.location)) ?? null
+}
+
+/**
  * What the form sends, keyed like the `mobile_events` columns. `publish` goes
  * only with a new drive: an existing one is published from its row.
  */

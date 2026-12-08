@@ -612,6 +612,7 @@ import {
   drivesFor,
   movesBookings,
   registrationClosed,
+  savedDriveFor,
 } from '~/utils/drives'
 import { onPageReturn } from '~/composables/useKeptAlive'
 
@@ -679,6 +680,7 @@ async function handleCreateDrive() {
 
   submitting.value = true
   formError.value = ''
+  const listedBefore = new Set(drives.value.map((d) => d.id))
   try {
     // Ang facility_id ug created_by kay gikan sa token, dili sa payload.
     if (editingDrive.value) {
@@ -691,6 +693,19 @@ async function handleCreateDrive() {
     // Reload, so the headline figures follow the change too.
     await loadDrives()
   } catch (err) {
+    // The list on screen is from before this save, and the server may have
+    // saved the drive anyway: the portal's wait ran out or the connection
+    // dropped (no reply), a gateway gave up after the save (5xx), or this is
+    // a retry refused as a duplicate of a save whose reply never came (422
+    // drive_duplicate; reported 2026-12-08, the page stayed on "All 2,
+    // Upcoming 0"). Read the list again, so the tabs and the calendar show
+    // what the server holds; a new drive matching the form means it was saved.
+    await loadDrives()
+    if (!editingDrive.value && savedDriveFor(drives.value, listedBefore, driveForm)) {
+      view.value = 'upcoming'
+      closeCreateModal()
+      return
+    }
     // Ang BaseService nagbutang sa message sa server sa `err.message` ug sa
     // per-field nga 422 sa `err.errors`. Ipakita gyud — kaniadto console ra ni,
     // mao nga ang "Save Changes" morag walay gibuhat.
